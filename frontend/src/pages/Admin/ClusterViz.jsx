@@ -13,14 +13,30 @@ ChartJS.register(LinearScale, PointElement, Tooltip, Legend);
 
 // Define a professional color palette for IPTC Categories
 const CATEGORY_COLORS = {
-    "राजनीति": "#ef4444", // Red
-    "खेलकुद": "#22c55e", // Green
-    "अर्थतन्त्र": "#f59e0b", // Amber
-    "प्रविधि": "#3b82f6", // Blue
-    "मनोरञ्जन": "#a855f7", // Purple
-    "स्वास्थ्य": "#ec4899", // Pink
-    "विश्व": "#64748b", // Slate
-    "विविध": "#cbd5e1", // Light Gray
+    // Nepali Keys
+    "राजनीति": "#ef4444", 
+    "खेलकुद": "#22c55e", 
+    "अर्थतन्त्र": "#f59e0b", 
+    "प्रविधि": "#3b82f6", 
+    "मनोरञ्जन": "#a855f7", 
+    "स्वास्थ्य": "#ec4899", 
+    "विश्व": "#64748b", 
+    "विविध": "#cbd5e1",
+    "शिक्षा": "#06b6d4",
+    "समाज": "#8b5cf6",
+
+    // English Keys (Fallback for existing data)
+    "Politics": "#ef4444",
+    "Sports": "#22c55e",
+    "Economy": "#f59e0b",
+    "Technology": "#3b82f6",
+    "Entertainment": "#a855f7",
+    "Health": "#ec4899",
+    "World": "#64748b",
+    "General": "#cbd5e1",
+    "Education": "#06b6d4",
+    "Society": "#8b5cf6",
+    "Business": "#f59e0b"
 };
 
 const ClusterViz = ({ token }) => {

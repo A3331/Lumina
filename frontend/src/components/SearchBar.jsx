@@ -5,17 +5,23 @@ const SearchBar = ({ onSearchResults, onLoading }) => {
   const [query, setQuery] = useState('');
 
   const handleSearch = async (e) => {
-    e.preventDefault();
+    // 1. Prevent page reload
+    if (e) e.preventDefault();
+    
+    // 2. Don't search if query is empty
     if (!query.trim()) return;
 
     onLoading(true);
     try {
-      // Hits your FastAPI AI Vector Search endpoint
+      // 3. Use the state 'query' directly
       const response = await axios.get(`http://localhost:8000/search?q=${encodeURIComponent(query)}`);
-      onSearchResults(response.data.results);
-    } catch (error) {
-      console.error("Search failed:", error);
-      alert("खोज गर्दा समस्या भयो। (Search failed)");
+      
+      // 4. Ensure we pass the results array correctly
+      // Your backend returns { "results": [...] }
+      onSearchResults(response.data.results); 
+    } catch (err) {
+      console.error("Search failed", err);
+      onSearchResults([]); // Show "No news found" on error
     } finally {
       onLoading(false);
     }
@@ -30,18 +36,22 @@ const SearchBar = ({ onSearchResults, onLoading }) => {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
-      <button type="submit" className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400">
+      
+      {/* Search Icon / Button */}
+      <button type="submit" className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-blue-500 transition-colors">
         <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
         </svg>
       </button>
+
+      {/* Clear Button */}
       {query && (
         <button 
           type="button" 
           onClick={() => { setQuery(''); onSearchResults(null); }}
-          className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-blue-600 hover:underline"
+          className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-blue-600 hover:text-blue-800"
         >
-          Clear
+          मिटाउनुहोस् (Clear)
         </button>
       )}
     </form>

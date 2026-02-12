@@ -150,7 +150,7 @@ const AdminDashboard = () => {
                     <h3 className="font-bold text-slate-800">Cluster Logic & Metadata</h3>
                     <div className="flex gap-2">
                         <span className="flex items-center gap-1 text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-1 rounded-md">
-                            <FiCheckCircle /> GPT-SUMMARY READY
+                            <FiCheckCircle /> 
                         </span>
                     </div>
                 </div>

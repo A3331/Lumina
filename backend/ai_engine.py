@@ -21,8 +21,15 @@ class NepaliAIEngine:
         self.device_id = 0 if torch.cuda.is_available() else -1
         self.device_name = "cuda" if torch.cuda.is_available() else "cpu"
         
+        # Multilingual Embedder
         self.embedder = SentenceTransformer('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')
-        self.classifier = pipeline("zero-shot-classification", model="facebook/bart-large-mnli", device=self.device_id)
+        
+        # Zero-Shot Classifier
+        self.classifier = pipeline(
+            "zero-shot-classification", 
+            model="facebook/bart-large-mnli", 
+            device=self.device_id
+        )
 
         # IPTC Standardized Categories (Mapped to Nepali)
         self.category_map = {
@@ -44,36 +51,50 @@ class NepaliAIEngine:
     def get_embedding(self, text):
         return self.embedder.encode(text).tolist()
 
-    # logic for Fig. 6 (Keywords and IPTC Type)
     def extract_metadata(self, text):
         try:
-            res = self.classifier(text[:600], self.english_labels, multi_label=False)
+            # We use a hypothesis template to help the English model understand it's looking at news
+            # This significantly improves Zero-Shot accuracy for non-English text
+            res = self.classifier(
+                text[:500], 
+                self.english_labels, 
+                multi_label=False,
+                hypothesis_template="This news article is about {}."
+            )
+            
             iptc_eng = res['labels'][0]
-            category = self.category_map.get(iptc_eng, "विविध")
-        except:
-            iptc_eng, category = "General", "विविध"
+            
+            # Normalizing labels to match your frontend categories
+            if iptc_eng == "Business": iptc_eng = "Economy"
+            
+            category_nepali = self.category_map.get(iptc_eng, "विविध")
+        except Exception as e:
+            print(f"AI Classification Error: {e}")
+            iptc_eng, category_nepali = "General", "विविध"
 
-        # Improved keyword extraction: Filter out short/common Nepali words
+        # Improved keyword extraction: Find Devanagari words longer than 4 characters
         words = re.findall(r'[\u0900-\u097F]{4,}', text) 
         keywords = list(set(words))[:6] 
 
         return {
-            "category": category, # The Nepali label
-            "iptc_type": iptc_eng, # The English label (Politics, Sports)
+            "category": category_nepali, # Nepali label (e.g., राजनीति)
+            "iptc_type": iptc_eng,       # English label (e.g., Politics)
             "keywords": keywords
         }
 
     def summarize_cluster(self, texts):
-        if not texts or len(texts[0]) < 100: return texts[0][:180] if texts else ""
+        if not texts or len(texts[0]) < 100: 
+            return texts[0][:180] if texts else ""
         try:
             input_text = "summarize: " + " ".join([t[:450] for t in texts[:2]])
             inputs = self.summ_tokenizer(input_text, return_tensors="pt", max_length=512, truncation=True).to(self.device_name)
             summary_ids = self.summ_model.generate(inputs["input_ids"], max_length=120, min_length=30, num_beams=4)
             return self.summ_tokenizer.decode(summary_ids[0], skip_special_tokens=True)
-        except:
+        except Exception as e:
+            print(f"Summarization Error: {e}")
             return texts[0][:180] + "..."
         
     def classify_nepali(self, text):
         """Bridge function to match ingestor expectation"""
         metadata = self.extract_metadata(text)
-        return metadata["category"]    
+        return metadata["category"]

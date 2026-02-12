@@ -32,7 +32,6 @@ class NepaliIngestor:
             text = text.replace(phrase, "")
         
         # Robust regex for Devanagari dates/locations (e.g., "२७ माघ, काठमाडौं ।")
-        # This matches: [numbers] [any word], [any location] । 
         text = re.sub(r'^\s*[\u0966-\u096F]+\s+[\u0900-\u097F]+,\s+[\u0900-\u097F]+\s+।\s*', '', text)
         return text.strip()
 
@@ -50,103 +49,87 @@ class NepaliIngestor:
         return "General"
 
     async def fetch_trending_nepal_news(self):
-        print("--- 🕷️ Starting Scraper Cycle ---")
+        print(f"--- 🕷️ Scraper Cycle Started at {datetime.datetime.now()} ---")
         
-        # 1. Fetch active sources
         active_sources = await self.db.sources.find({"is_active": True}).to_list(100)
         
-        # 2. AUTO-SEED if DB is empty
+        # Auto-seed if empty
         if not active_sources:
-            print("⚠️ No active sources found in DB. Auto-seeding default Nepali news sites...")
             default_sources = [
                 {"name": "Online Khabar", "url": "https://www.onlinekhabar.com/feed", "is_active": True},
-                {"name": "Ratopati", "url": "https://www.ratopati.com/feed", "is_active": True},
-                {"name": "Setopati", "url": "https://setopati.com/feed", "is_active": True}
+                {"name": "Ratopati", "url": "https://www.ratopati.com/feed", "is_active": True}
             ]
-            
             for src in default_sources:
-                await self.db.sources.update_one(
-                    {"url": src["url"]}, 
-                    {"$set": src}, 
-                    upsert=True
-                )
+                await self.db.sources.update_one({"url": src["url"]}, {"$set": src}, upsert=True)
             active_sources = default_sources
-            print(f"✅ Auto-seeded {len(active_sources)} sources.")
 
         all_pending = []
-
-        # 3. Gather new links
         for source in active_sources:
-            source_name = source['name']
-            rss_url = source['url']
-            
             try:
-                print(f"📡 Connecting to {source_name}...")
-                feed = feedparser.parse(rss_url)
+                print(f"📡 Checking {source['name']} RSS...")
+                feed = feedparser.parse(source['url'])
                 
                 for entry in feed.entries[:10]:
                     exists = await self.db.articles.find_one({"url": entry.link})
                     if not exists:
-                        # FIX: Using 'hi' (Hindi) instead of 'ne' (Nepali). 
-                        # This works because both use Devanagari script, and 'hi' 
-                        # has the required stopword files that 'ne' is missing.
                         article = Article(entry.link, language='hi') 
-                        article.source_label = source_name
+                        article.source_label = source['name']
                         article.raw_feed_cat = entry.get('category', 'General')
                         all_pending.append(article)
-                        
             except Exception as e:
-                print(f"❌ Connection Error for {source_name}: {e}")
+                print(f"❌ Connection Error for {source['name']}: {e}")
 
+        # Check if anything was actually found
         if not all_pending:
-            print("⏭️ No new articles found (DB is already up to date).")
-            return
+            print("ℹ️ info: No new articles to fetch. Database is already up to date.")
+            return 0
 
-        # 4. Multi-threaded Download
-        print(f"🚀 Downloading {len(all_pending)} new articles...")
+        print(f"🚀 Found {len(all_pending)} new articles. Processing...")
         news_pool.set(all_pending, threads_per_source=5)
         news_pool.join()
 
-        # 5. Process and Save
+        saved_count = 0
         for article in all_pending:
             if article.download_state == 2: 
                 try:
                     article.parse()
                     await self.process_and_save(article)
+                    saved_count += 1
                 except Exception as e:
                     print(f"❌ Parse Error on {article.url}: {e}")
 
-        print("--- ✅ Scraper Cycle Completed ---")
+        print(f"--- ✅ Scraper Completed. Saved {saved_count} new items. ---")
+        return saved_count
 
     async def process_and_save(self, article):
         cleaned_content = self.clean_text(article.text)
         
-        # Skip empty or broken pages
         if len(cleaned_content) < 150: 
             return
 
         final_category = self.get_clean_category(article.raw_feed_cat, article.title)
         
-        # AI Embedding for Vector Search
+        if final_category == "General":
+            print(f"🤖 AI Classifying: {article.title[:40]}...")
+            ai_meta = self.ai.extract_metadata(f"{article.title} {cleaned_content[:200]}")
+            final_category = ai_meta["iptc_type"] 
+        
         embedding_input = f"{article.title} {cleaned_content[:300]}"
         embedding = self.ai.get_embedding(embedding_input)
 
-        # --- IMPROVED IMAGE LOGIC ---
-        # 1. Try top_image 2. Try first image in the set 3. Use placeholder
         img_url = article.top_image
         if not img_url and article.images:
             img_url = list(article.images)[0]
-        
         if not img_url or not img_url.startswith('http'):
             img_url = "https://placehold.co/600x400/e2e8f0/1e293b?text=Lumina+News"
 
         doc = {
             "title": article.title,
             "content": cleaned_content,
-            "url": article.url,          # Ensure URL is saved correctly
+            "url": article.url,
             "image_url": img_url,
             "source": article.source_label,
-            "category": final_category,
+            "category": final_category, 
             "embedding": embedding,
             "created_at": datetime.datetime.utcnow(),
             "cluster_id": None
