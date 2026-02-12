@@ -1,0 +1,5 @@
+POST http://localhost:8000/admin/refresh-now
+Authorization: Bearer YOUR_TOKEN_HERE
+Content-Type: application/json
+
+{}

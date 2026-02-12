@@ -1,0 +1,10 @@
+@import "tailwindcss";
+
+/* In v4, you can't use @apply on the body tag easily in the same file. 
+   Use standard CSS for the body background and text color instead. */
+body {
+  background-color: #f9fafb; /* gray-50 */
+  color: #111827;            /* gray-900 */
+  margin: 0;
+  font-family: sans-serif;
+}
