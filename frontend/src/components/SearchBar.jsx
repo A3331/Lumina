@@ -10,9 +10,11 @@ const SearchBar = ({ onSearchResults, onLoading }) => {
 
     onLoading(true);
     try {
-      // Hits your FastAPI AI Vector Search endpoint
+      // 1. Safely encode the query to handle Nepali text and spaces
+      // 2. Pass the results up to the parent using the provided prop
       const response = await axios.get(`http://localhost:8000/search?q=${encodeURIComponent(query)}`);
       onSearchResults(response.data.results);
+      
     } catch (error) {
       console.error("Search failed:", error);
       alert("खोज गर्दा समस्या भयो। (Search failed)");
